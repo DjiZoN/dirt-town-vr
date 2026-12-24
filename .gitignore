@@ -1,0 +1,5 @@
+build/
+mod/vr_quest.dll
+mod/coeur/
+*.log
+*.obj

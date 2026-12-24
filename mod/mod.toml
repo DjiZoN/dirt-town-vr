@@ -1,0 +1,146 @@
+name = "Dirt Town VR"
+version = "0.7.1"
+loader = "4.0"
+needs = ["vr_quest.dll"]
+events = ["tick"]
+game = ["8bc760ee0dcf"]
+
+[[setting]]
+name = "casque"
+default = "Delete"
+help = "Tap: recentre the view, or connect the headset by hand. Hold 1 second: disconnect. | FR : Un coup = recentrer la vue (ou connecter le casque a la main) ; tenue 1 seconde = debrancher."
+
+[[setting]]
+name = "immersif"
+default = "Shift+Delete"
+help = "With the headset: immersive view or big screen. Without it: turn the immersive view on or off. | FR : Sans casque : mode immersif, allumer ou eteindre. Avec le casque : immersif ou grand ecran. Immersif = cabine forcee en machine, premiere personne a pied et en moto."
+
+[[setting]]
+name = "pilote_haut"
+default = "0"
+help = "Dirt bike: move your eyes up (+) or down (-), in metres. | FR : Moto : monter (+) ou descendre (-) les yeux, en metres."
+
+[[setting]]
+name = "pilote_avant"
+default = "0"
+help = "Dirt bike: move your eyes forward (+) or back (-), in metres. | FR : Moto : avancer (+) ou reculer (-) les yeux, en metres."
+
+[[setting]]
+name = "pilote_avance"
+default = "Ctrl+Right"
+help = "Dirt bike: move your eyes forward (hold). | FR : En moto, premiere personne : avancer les yeux (tenir)."
+
+[[setting]]
+name = "pilote_recule"
+default = "Ctrl+Left"
+help = "Dirt bike: move your eyes back (hold). | FR : En moto, premiere personne : reculer les yeux (tenir)."
+
+[[setting]]
+name = "pilote_monte"
+default = "Ctrl+Shift+Right"
+help = "Dirt bike: move your eyes up (hold). | FR : En moto, premiere personne : monter les yeux (tenir)."
+
+[[setting]]
+name = "pilote_descend"
+default = "Ctrl+Shift+Left"
+help = "Dirt bike: move your eyes down (hold). | FR : En moto, premiere personne : descendre les yeux (tenir)."
+
+[[setting]]
+name = "moto_cinema"
+default = "0"
+help = "Dirt bike: 0 = stay in the view while mounting, dismounting and falling; 1 = show those moments on a big screen. | FR : Moto, casque : 0 = on reste dans la vue pour embarquer, debarquer et tomber (horizon a plat, sans suivre l'animation) ; 1 = ecran cinema."
+
+[[setting]]
+name = "moto_douceur"
+default = "70"
+help = "Dirt bike: how much bumps and turns are smoothed, in percent. 0 = feel everything, 100 = smoothest. | FR : Moto, casque : lisse les bosses et les virages, en pour cent. 0 = on sent tout, 100 = le plus doux."
+
+[[setting]]
+name = "moto_douceur_plus"
+default = "Alt+Shift+Right"
+help = "Dirt bike: smoother view. | FR : Moto, casque : vue plus douce."
+
+[[setting]]
+name = "moto_douceur_moins"
+default = "Alt+Shift+Left"
+help = "Dirt bike: more direct view. | FR : Moto, casque : vue plus nerveuse."
+
+[[setting]]
+name = "moto_penche"
+default = "40"
+help = "Dirt bike: how much the view leans with the bike, in percent. 100 = fully, 0 = flat horizon. | FR : Moto, casque : combien la vue penche avec la moto, en pour cent. 100 = assis dessus, 0 = horizon toujours a plat (plus doux pour l'estomac)."
+
+[[setting]]
+name = "moto_penche_plus"
+default = "Ctrl+Shift+Up"
+help = "Dirt bike: lean more with the bike. | FR : Moto, casque : la vue penche plus avec la moto."
+
+[[setting]]
+name = "moto_penche_moins"
+default = "Ctrl+Shift+Down"
+help = "Dirt bike: lean less with the bike. | FR : Moto, casque : la vue penche moins avec la moto."
+
+[[setting]]
+name = "image_retard"
+default = "35"
+help = "Image delay in milliseconds, only used when 3D is off. | FR : Casque : age de l'image du jeu, en millisecondes. A changer si le decor traine quand on tourne la tete."
+
+[[setting]]
+name = "retard_moins"
+default = "Alt+Left"
+help = "Image delay: 5 ms less. | FR : Casque : retard de l'image, 5 ms de moins."
+
+[[setting]]
+name = "retard_plus"
+default = "Alt+Right"
+help = "Image delay: 5 ms more. | FR : Casque : retard de l'image, 5 ms de plus."
+
+[[setting]]
+name = "relief"
+default = "100"
+help = "3D depth in percent. 100 = true scale, 0 = no 3D (faster). | FR : Casque : force du relief en pour cent. 100 = vraie grandeur, 0 = pas de relief (plus rapide)."
+
+[[setting]]
+name = "relief_plus"
+default = "Alt+Up"
+help = "More 3D depth. | FR : Casque : plus de relief."
+
+[[setting]]
+name = "relief_moins"
+default = "Alt+Down"
+help = "Less 3D depth. | FR : Casque : moins de relief."
+
+[[setting]]
+name = "menu_distance"
+default = "240"
+help = "Distance of menus and messages, in centimetres (150 to 500). | FR : Casque : distance des menus et des messages, en centimetres (150 a 500)."
+
+[[setting]]
+name = "menu_pres"
+default = "Ctrl+Up"
+help = "Menus closer (hold). | FR : Casque : approcher les menus (tenir)."
+
+[[setting]]
+name = "menu_loin"
+default = "Ctrl+Down"
+help = "Menus farther (hold). | FR : Casque : eloigner les menus (tenir)."
+
+[[setting]]
+name = "nettete"
+default = "1440"
+help = "Image height per eye, in pixels (720 to 2160). Higher = sharper but heavier. | FR : Casque : hauteur de l'image par oeil, en pixels (720 a 2160). Plus grand = plus net, mais plus lourd."
+
+[[setting]]
+name = "nettete_plus"
+default = "Alt+Shift+Up"
+help = "Sharper image. | FR : Casque : image plus nette."
+
+[[setting]]
+name = "nettete_moins"
+default = "Alt+Shift+Down"
+help = "Less sharp, faster image. | FR : Casque : image moins nette, plus rapide."
+
+[[setting]]
+name = "cadence"
+default = "45"
+help = "Frames per second the game aims for in VR (30 to 90). Too high makes the headset stutter. | FR : Casque : images par seconde que le jeu vise (30 a 90). Trop haut, le casque saccade."
