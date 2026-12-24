@@ -19,6 +19,7 @@
 #include "image.h"
 #include "relief.h"
 #include "journal.h"
+#include "manettes.h"
 #pragma comment(lib, "dxgi.lib")
 namespace casque {
 enum Etat { FERME, CONNEXION, PRET, ERREUR };
@@ -28,7 +29,59 @@ static wchar_t g_dll[MAX_PATH] = L"";
 inline Lu Lis() { AcquireSRWLockShared(&g_v); Lu l = g_lu; ReleaseSRWLockShared(&g_v); return l; }
 inline void Dis(Etat e, const char* t) { AcquireSRWLockExclusive(&g_v); g_lu.etat = e; g_lu.valide = false; strncpy_s(g_lu.texte, t, _TRUNCATE); ReleaseSRWLockExclusive(&g_v); static const char* const N[] = { "ferme", "connexion", "pret", "ERREUR" }; journal::Ecrit("casque : %s %s", N[e], t); }
 
+// Les manettes Touch par OpenXR. Si quelque chose est refuse, le casque continue sans elles.
+struct Mains {
+    XrActionSet jeu = XR_NULL_HANDLE; XrAction axe = 0, gach = 0, poig = 0, clic = 0, bas = 0, haut = 0, menu = 0, place = 0, vibre = 0; XrPath cote[2] = {}; XrSpace esp[2] = {}; bool pret = false;
+    PFN_xrSyncActions sync = 0; PFN_xrGetActionStateBoolean lb = 0; PFN_xrGetActionStateFloat lf = 0; PFN_xrGetActionStateVector2f lv = 0; PFN_xrGetActionStatePose lp = 0; PFN_xrLocateSpace ou = 0; PFN_xrApplyHapticFeedback secoue = 0;
+    manettes::Brut brut = {}; manettes::Memoire mem = {}; manettes::Pad pad = {};
+    bool Ouvre(PFN_xrGetInstanceProcAddr g, XrInstance i, XrSession s, char* err, size_t n) {
+        const auto F = [&](const char* nom) { PFN_xrVoidFunction f = 0; g(i, nom, &f); return f; };
+#define F_(x) ((PFN_##x)F(#x))
+        const auto bon = [&](XrResult r, const char* q) { if (XR_SUCCEEDED(r)) return true; snprintf(err, n, "%s : code %d", q, (int)r); return false; };
+        const auto chemin = F_(xrStringToPath); const auto cree = F_(xrCreateAction); chemin(i, "/user/hand/left", &cote[0]); chemin(i, "/user/hand/right", &cote[1]);
+        XrActionSetCreateInfo sc{ XR_TYPE_ACTION_SET_CREATE_INFO }; strcpy_s(sc.actionSetName, "jeu"); strcpy_s(sc.localizedActionSetName, "Dirt Town"); if (!bon(F_(xrCreateActionSet)(i, &sc, &jeu), "groupe d'actions")) return false;
+        const struct { XrAction* a; const char *nom, *dit; XrActionType t; } L[] = { { &axe, "stick", "Stick", XR_ACTION_TYPE_VECTOR2F_INPUT }, { &gach, "gachette", "Trigger", XR_ACTION_TYPE_FLOAT_INPUT }, { &poig, "poignee", "Grip: hold a lever", XR_ACTION_TYPE_FLOAT_INPUT },
+            { &clic, "clic", "Stick click", XR_ACTION_TYPE_BOOLEAN_INPUT }, { &bas, "bouton_bas", "A / X", XR_ACTION_TYPE_BOOLEAN_INPUT }, { &haut, "bouton_haut", "B / Y", XR_ACTION_TYPE_BOOLEAN_INPUT }, { &menu, "menu", "Menu", XR_ACTION_TYPE_BOOLEAN_INPUT },
+            { &place, "main", "Hand", XR_ACTION_TYPE_POSE_INPUT }, { &vibre, "vibration", "Vibration", XR_ACTION_TYPE_VIBRATION_OUTPUT } };
+        for (auto& l : L) { XrActionCreateInfo a{ XR_TYPE_ACTION_CREATE_INFO }; strcpy_s(a.actionName, l.nom); strcpy_s(a.localizedActionName, l.dit); a.actionType = l.t; a.countSubactionPaths = 2; a.subactionPaths = cote; if (!bon(cree(jeu, &a, l.a), l.nom)) return false; }
+        const struct { XrAction a; const char* c; } B[] = { { axe, "left/input/thumbstick" }, { axe, "right/input/thumbstick" }, { gach, "left/input/trigger/value" }, { gach, "right/input/trigger/value" }, { poig, "left/input/squeeze/value" }, { poig, "right/input/squeeze/value" },
+            { clic, "left/input/thumbstick/click" }, { clic, "right/input/thumbstick/click" }, { bas, "left/input/x/click" }, { bas, "right/input/a/click" }, { haut, "left/input/y/click" }, { haut, "right/input/b/click" }, { menu, "left/input/menu/click" },
+            { place, "left/input/grip/pose" }, { place, "right/input/grip/pose" }, { vibre, "left/output/haptic" }, { vibre, "right/output/haptic" } };
+        std::vector<XrActionSuggestedBinding> v; for (auto& b : B) { char c[96]; snprintf(c, sizeof c, "/user/hand/%s", b.c); XrPath q = 0; if (!bon(chemin(i, c, &q), c)) return false; v.push_back({ b.a, q }); }
+        XrInteractionProfileSuggestedBinding pb{ XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING }; chemin(i, "/interaction_profiles/oculus/touch_controller", &pb.interactionProfile); pb.countSuggestedBindings = (uint32_t)v.size(); pb.suggestedBindings = v.data();
+        if (!bon(F_(xrSuggestInteractionProfileBindings)(i, &pb), "boutons des Touch")) return false;
+        for (int k = 0; k < 2; k++) { XrActionSpaceCreateInfo e{ XR_TYPE_ACTION_SPACE_CREATE_INFO }; e.action = place; e.subactionPath = cote[k]; e.poseInActionSpace.orientation.w = 1; if (!bon(F_(xrCreateActionSpace)(s, &e, &esp[k]), "place des mains")) return false; }
+        XrSessionActionSetsAttachInfo at{ XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO }; at.countActionSets = 1; at.actionSets = &jeu; if (!bon(F_(xrAttachSessionActionSets)(s, &at), "actions")) return false;
+        sync = F_(xrSyncActions); lb = F_(xrGetActionStateBoolean); lf = F_(xrGetActionStateFloat); lv = F_(xrGetActionStateVector2f); lp = F_(xrGetActionStatePose); ou = F_(xrLocateSpace); secoue = F_(xrApplyHapticFeedback);
+#undef F_
+        return pret = sync && lb && lf && lv && lp && ou && secoue;
+    }
+    void Secoue(XrSession s, int k, double force, double ms) { XrHapticVibration v{ XR_TYPE_HAPTIC_VIBRATION }; v.amplitude = (float)force; v.duration = (XrDuration)(ms * 1e6); v.frequency = XR_FREQUENCY_UNSPECIFIED; XrHapticActionInfo a{ XR_TYPE_HAPTIC_ACTION_INFO }; a.action = vibre; a.subactionPath = cote[k]; secoue(s, &a, (XrHapticBaseHeader*)&v); }
+    void Lis(XrSession s, XrSpace loc, XrTime quand, const tete::M& cap) {
+        if (!pret) return;
+        XrActiveActionSet as{ jeu, XR_NULL_PATH }; XrActionsSyncInfo si{ XR_TYPE_ACTIONS_SYNC_INFO }; si.countActiveActionSets = 1; si.activeActionSets = &as; const bool devant = sync(s, &si) == XR_SUCCESS;   // sinon le menu de SteamVR est ouvert
+        const double t = image::Ms(); brut = {}; brut.cap = cap;
+        for (int k = 0; k < 2 && devant; k++) {
+            manettes::Main& m = brut.m[k]; XrActionStateGetInfo g{ XR_TYPE_ACTION_STATE_GET_INFO }; g.subactionPath = cote[k];
+            const auto b = [&](XrAction a) { XrActionStateBoolean v{ XR_TYPE_ACTION_STATE_BOOLEAN }; g.action = a; return XR_SUCCEEDED(lb(s, &g, &v)) && v.isActive && v.currentState; };
+            const auto f = [&](XrAction a) { XrActionStateFloat v{ XR_TYPE_ACTION_STATE_FLOAT }; g.action = a; return XR_SUCCEEDED(lf(s, &g, &v)) && v.isActive ? (double)v.currentState : 0.; };
+            XrActionStateVector2f v{ XR_TYPE_ACTION_STATE_VECTOR2F }; g.action = axe; if (XR_SUCCEEDED(lv(s, &g, &v)) && v.isActive) { m.active = true; m.x = v.currentState.x; m.y = v.currentState.y; }
+            m.gachette = f(gach); m.poignee = f(poig); m.clic = b(clic); m.bas = b(bas); m.haut = b(haut); m.menu = b(menu);
+            XrActionStatePose p{ XR_TYPE_ACTION_STATE_POSE }; g.action = place; XrSpaceLocation l{ XR_TYPE_SPACE_LOCATION };
+            if (XR_SUCCEEDED(lp(s, &g, &p)) && p.isActive && XR_SUCCEEDED(ou(esp[k], loc, quand, &l)) && (l.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)) { m.place = true; m.p = { l.pose.position.x, l.pose.position.y, l.pose.position.z }; }
+            if (m.active && !InterlockedExchange(&manettes::g_vues, 1)) journal::Ecrit("manettes : Touch vues par le casque");
+        }
+        const int ctx = GetTickCount64() - (ULONGLONG)manettes::g_ctxMs < 500 ? (int)manettes::g_ctx : 0;
+        const manettes::Pad avant = pad; pad = manettes::Traduit(brut, ctx, manettes::g_course / 100.0, mem, t); manettes::Donne(pad, t);
+        const double v = manettes::g_vib / 65535.0 * .7;
+        for (int k = 0; k < 2; k++) { if (pad.prise[k]) Secoue(s, k, .6, 40); else if (avant.tient[k] && !pad.tient[k]) Secoue(s, k, .3, 20); else if (v > .02 && brut.m[k].active) Secoue(s, k, v, 50); }
+        static ULONGLONG ligne = 0; static int n = 0; const bool change = pad.prise[0] || pad.prise[1] || avant.boutons != pad.boutons;   // le journal : ce que le jeu recoit, au plus une ligne par seconde
+        if (n < 600 && GetTickCount64() - ligne >= (change ? 1000u : 5000u)) { ligne = GetTickCount64(); n++; journal::Ecrit("manettes : devant %d actives %d %d vues %d %d contexte %d tient %d %d LS %.2f %.2f RS %.2f %.2f LT %.2f RT %.2f boutons %04X lues %d", devant, brut.m[0].active, brut.m[1].active, brut.m[0].place, brut.m[1].place, ctx, pad.tient[0], pad.tient[1], pad.axe[0], pad.axe[1], pad.axe[2], pad.axe[3], pad.axe[4], pad.axe[5], pad.boutons, manettes::g_maj); }
+    }
+};
+
 struct Fil {
+    Mains mains;
     PFN_xrGetInstanceProcAddr gipa = 0; XrInstance inst = XR_NULL_HANDLE; XrSession ses = XR_NULL_HANDLE;
     IDXGIFactory4* fa = 0; IDXGIAdapter1* ad = 0; ID3D11Device* dev = 0; ID3D11DeviceContext* ctx = 0;
     struct Cible { XrSwapchain sc = XR_NULL_HANDLE; int w = 0, h = 0; std::vector<XrSwapchainImageD3D11KHR> im; std::vector<winrt::com_ptr<ID3D11RenderTargetView>> v; } cible[2];
@@ -69,6 +122,7 @@ struct Fil {
         XrReferenceSpaceCreateInfo rc{ XR_TYPE_REFERENCE_SPACE_CREATE_INFO }; rc.poseInReferenceSpace.orientation.w = 1; XrSpace loc, vue;
         rc.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL; if (!Ok(XRF(xrCreateReferenceSpace)(ses, &rc, &loc), "repere")) return false;
         rc.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_VIEW; if (!Ok(XRF(xrCreateReferenceSpace)(ses, &rc, &vue), "repere")) return false;
+        if (manettes::g_actif) { char e[160] = ""; if (mains.Ouvre(gipa, inst, ses, e, sizeof e)) journal::Ecrit("manettes : actions OpenXR pretes"); else journal::Ecrit("manettes : refusees, le casque continue sans elles (%s)", e); }
         const auto poll = XRF(xrPollEvent); const auto wait = XRF(xrWaitFrame); const auto begin = XRF(xrBeginFrame); const auto end = XRF(xrEndFrame); const auto ou = XRF(xrLocateSpace);
         const auto yeux = XRF(xrLocateViews); const auto prend = XRF(xrAcquireSwapchainImage); const auto attend = XRF(xrWaitSwapchainImage); const auto rend = XRF(xrReleaseSwapchainImage);
         bool va = false, demande = false; ULONGLONG td = 0;
@@ -98,6 +152,7 @@ struct Fil {
             bool neuve = false; const bool deux = paire.Prend(dev, neuve);      // une paire d'images en relief ; sinon la fenetre du jeu
             if (!deux) { neuve = film.Prend(); if (g_lu.valide) scene.Place(neuve, film.quand, film.w, film.ht, g_lu.pose); } else scene.pret = scene.ecran = false;
             if (g_lu.valide && centreUi != image::g_centre) { double a, b, g; tete::Angles(tete::Mat(g_lu.pose), a, b, g); capUi = tete::Cap(a); ouUi = g_lu.pose.p; centreUi = image::g_centre; }
+            mains.Lis(ses, loc, fs.predictedDisplayTime, centreUi >= 0 ? capUi : tete::Cap(0));
             AcquireSRWLockExclusive(&g_v); g_lu.captures = film.images; g_lu.l = film.w; g_lu.h = film.ht; g_lu.ecran = scene.ecran; g_lu.relief = deux; ReleaseSRWLockExclusive(&g_v);
             XrFrameEndInfo fe{ XR_TYPE_FRAME_END_INFO }; fe.displayTime = fs.predictedDisplayTime; fe.environmentBlendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
             XrView vu[2] = { { XR_TYPE_VIEW }, { XR_TYPE_VIEW } }; XrViewState vs{ XR_TYPE_VIEW_STATE }; uint32_t nv2 = 0; XrViewLocateInfo li{ XR_TYPE_VIEW_LOCATE_INFO };
@@ -113,6 +168,7 @@ struct Fil {
                     const image::Oeil oe = { { o.x, o.y, o.z, o.w, { p.x, p.y, p.z } }, f.angleLeft, f.angleRight, f.angleUp, f.angleDown };
                     pinceau.Efface(ctx, c.v[n].get());
                     if (deux) Relief(c.v[n].get(), c.w, c.h, oe, i); else pinceau.Peint(ctx, c.v[n].get(), c.w, c.h, oe, scene.pret ? &scene.c : 0, film.vue.get());
+                    for (int k = 0; k < 2; k++) if (mains.brut.m[k].place) { const double g = mains.pad.tient[k] ? .012 : .006; const image::Coins q = image::Plan(centreUi >= 0 ? capUi : tete::Cap(0), mains.brut.m[k].p, 0, g, g); pinceau.Peint(ctx, c.v[n].get(), c.w, c.h, oe, &q, 0, 4); }   // un point blanc par main, plus gros quand elle tient
                     if (!Ok(rend(c.sc, 0), "image du casque")) return false;
                     pv[i] = { XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW }; pv[i].pose = vu[i].pose; pv[i].fov = vu[i].fov; pv[i].subImage.swapchain = c.sc; pv[i].subImage.imageRect.extent = { c.w, c.h };
                 }
@@ -163,7 +219,7 @@ static void Corps() {
     Fil f; bool ok = false;
     try { try { winrt::init_apartment(); } catch (winrt::hresult_error const&) {} ok = f.Tourne(); }
     catch (winrt::hresult_error const& e) { snprintf(f.err, sizeof f.err, "image du jeu : code %08X", (unsigned)e.code().value); }
-    f.Ferme(); Dis(ok ? FERME : ERREUR, ok ? "" : f.err);
+    InterlockedExchange(&manettes::g_vues, 0); f.Ferme(); Dis(ok ? FERME : ERREUR, ok ? "" : f.err);
 }
 static DWORD WINAPI Entree(LPVOID) {
     __try { Corps(); } __except (EXCEPTION_EXECUTE_HANDLER) { Dis(ERREUR, "faute dans le logiciel VR"); }

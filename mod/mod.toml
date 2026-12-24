@@ -1,5 +1,5 @@
 name = "Dirt Town VR"
-version = "0.7.1"
+version = "0.8.0"
 loader = "4.0"
 needs = ["vr_quest.dll"]
 events = ["tick"]
@@ -144,3 +144,23 @@ help = "Less sharp, faster image. | FR : Casque : image moins nette, plus rapide
 name = "cadence"
 default = "45"
 help = "Frames per second the game aims for in VR (30 to 90). Too high makes the headset stutter. | FR : Casque : images par seconde que le jeu vise (30 a 90). Trop haut, le casque saccade."
+
+[[setting]]
+name = "touch"
+default = "1"
+help = "Oculus Touch controllers: 1 = the game sees them as an Xbox controller, 0 = off. | FR : Manettes Oculus Touch : 1 = le jeu les voit comme une manette Xbox, 0 = eteint."
+
+[[setting]]
+name = "touch_leviers"
+default = "1"
+help = "Bulldozer, excavator, loader: hold the grip button to grab a lever and move it with your hand (1), or sticks only (0). | FR : Bulldozer, pelle, chargeuse : serrer la poignee pour tenir un levier et le pousser avec la main (1), ou seulement les sticks (0)."
+
+[[setting]]
+name = "touch_course"
+default = "8"
+help = "Hand travel for full lever, in centimetres (4 to 24). Higher = gentler. | FR : Course de la main pour pousser un levier a fond, en centimetres (4 a 24). Plus grand = plus doux."
+
+[[setting]]
+name = "touch_lb"
+default = "auto"
+help = "Right lever: auto = from your game controls, 1 = LB + right stick, 0 = right stick alone. | FR : Levier droit : auto = d'apres tes commandes du jeu, 1 = LB + stick droit, 0 = stick droit seul."
