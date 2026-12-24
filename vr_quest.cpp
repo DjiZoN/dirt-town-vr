@@ -1,5 +1,5 @@
 // Le coeur (coeur\vr_coeur.dll) : rechargeable pendant que le jeu tourne. L'accroche au jeu est dans socle.cpp.
-// vr_quest 0.8.0 - essai VR pour Dirt Town : la tete du casque (Quest par OpenXR) bouge la vue.
+// vr_quest 0.8.1 - essai VR pour Dirt Town : la tete du casque (Quest par OpenXR) bouge la vue.
 // L'image du jeu est aussi envoyee dans le casque (image.h). En solo seulement. Des que le casque suit (ou en mode immersif) :
 //   dans une machine : vue cabine forcee ; a pied et en moto : vue a la premiere personne.
 // Le casque se connecte tout seul quand SteamVR roule deja ; le mod n'ouvre jamais SteamVR de lui-meme.
@@ -445,14 +445,18 @@ static void Leviers(const char* nom, bool assis) {        // appelee a chaque im
     static char avant[96] = "\x01"; const char* n = assis ? nom : ""; if (strcmp(n, avant)) { strcpy_s(avant, n); ChangeMachine(n); }
     InterlockedExchange64(&manettes::g_ctxMs, (LONGLONG)GetTickCount64());
 }
-static void Touch() {                                     // chaque image, en partie comme au menu : brancher ou enlever la fausse manette
+static bool SourisLibre(void* fenetre) {                  // SDL_Window +0x48 = drapeaux ; 0x8000 = souris capturee : on conduit ou on marche
+    __try { return fenetre && !(*(uint64_t*)((uint8_t*)fenetre + 0x48) & 0x8000); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static void Touch(void* fenetre, bool principal) {                                     // chaque image, en partie comme au menu : brancher ou enlever la fausse manette
     const bool solo = ml->version < 5 || ml->Session(0) == 0; static bool dit = false; manettes::Jeu(solo && casque::Lis().etat == casque::PRET);
+    InterlockedExchange(&laser::g_menu, solo && (principal || SourisLibre(fenetre))); InterlockedExchange64(&laser::g_menuMs, (LONGLONG)GetTickCount64());
     if (manettes::g_id && !dit) { dit = true; Avis("VR : manettes Touch en marche", "VR: Touch controllers are on"); }
 }
 
 // Au menu principal : se connecter au casque, qui montre alors le menu sur un grand ecran fixe. Suppr le replace devant soi.
 static void Menu(void* aff, void* fenetre) {
-    Touch(); cadence::Regle(aff, fenetre, false);                  // le menu n'a pas de limite a lui : il attend l'ecran
+    Touch(fenetre, true); cadence::Regle(aff, fenetre, false);                  // le menu n'a pas de limite a lui : il attend l'ecran
     if (ml->version >= 5 && ml->Session(0) != 0) return;
     Distance(); static bool tenait = false; static casque::Etat avant = casque::FERME; Detecte(GetTickCount64()); const casque::Etat e = casque::Lis().etat;
     if (e != avant) { avant = e; if (e == casque::PRET) NOTE("menu principal dans le casque"); }
@@ -462,7 +466,7 @@ static void Menu(void* aff, void* fenetre) {
 // Au debut de chaque image du jeu, rien n'est en route vers l'ecran : c'est le moment de changer de cadence.
 static coeur::AttenteFn g_attente = 0;
 static uint64_t Attente(void* aff, void* fenetre) {
-    Touch(); cadence::Regle(aff, fenetre, casque::Lis().etat == casque::PRET); Distance(); const double t = image::Ms();
+    Touch(fenetre, false); cadence::Regle(aff, fenetre, casque::Lis().etat == casque::PRET); Distance(); const double t = image::Ms();
     if (!cadence::Heure(t)) return 0;
     const uint64_t r = g_attente(aff, fenetre); if (r & 0xFF) cadence::Faite(t);
     return r;
@@ -501,7 +505,7 @@ extern "C" __declspec(dllexport) bool Coeur_Debut(const coeur::Base* b, coeur::C
     ml = b->ml; g_suite = b->camera; g_pose1 = b->pose1; g_pose2 = b->pose2; g_refus = b->refus; g_immersif = b->immersif;
     uint8_t* jeu = (uint8_t*)GetModuleHandleW(0); g_cible = (CibleFn)(jeu + CIBLE); g_options = (OptionsFn)(jeu + OPTIONS); g_moto = (QuiFn)(jeu + 0xD0D3A0); g_marcheur = (QuiFn)(jeu + 0xD14420); g_dessin = (DessinFn)(jeu + 0x2AF140);
     manettes::J = { (uint32_t (*)(const manettes::Desc*))(jeu + 0x14704B0), (bool (*)(uint32_t))(jeu + 0x1470580), (bool (*)(void*, int, int16_t))(jeu + 0x1470780), (bool (*)(void*, int, bool))(jeu + 0x1470B50), (uint8_t**)(jeu + 0x22AD1B0) };
-    { char v[32] = ""; ml->Setting(MOD, "touch", v, sizeof v); if (v[0]) manettes::g_actif = atoi(v) != 0; v[0] = 0; ml->Setting(MOD, "touch_leviers", v, sizeof v); if (v[0]) g_leviers = atoi(v) != 0;
+    { char v[32] = ""; ml->Setting(MOD, "touch", v, sizeof v); if (v[0]) manettes::g_actif = atoi(v) != 0; v[0] = 0; ml->Setting(MOD, "touch_laser", v, sizeof v); if (v[0]) laser::g_actif = atoi(v) != 0; v[0] = 0; ml->Setting(MOD, "touch_leviers", v, sizeof v); if (v[0]) g_leviers = atoi(v) != 0;
       v[0] = 0; ml->Setting(MOD, "touch_course", v, sizeof v); if (v[0]) manettes::g_course = (LONG)(tete::Borne(atof(v) - 14, 10) + 14); v[0] = 0; ml->Setting(MOD, "touch_lb", v, sizeof v); if (v[0]) g_lb = v[0] == '0' ? 0 : v[0] == '1' ? 1 : -1; }
     char n10[32] = ""; ml->Setting(MOD, "moto_douceur", n10, sizeof n10); if (n10[0]) g_doux = (LONG)(tete::Borne(atof(n10) - 50, 50) + 50);
     char n9[32] = ""; ml->Setting(MOD, "moto_cinema", n9, sizeof n9); g_cinema = atoi(n9) != 0;
@@ -521,9 +525,9 @@ extern "C" __declspec(dllexport) bool Coeur_Debut(const coeur::Base* b, coeur::C
     char touche[24] = ""; ml->KeyName(MOD, "casque", touche, sizeof touche);
     c->camera = Camera; c->pose1 = Pose1; c->pose2 = Pose2; c->fin = Fin; c->menu = Menu; c->attente = Attente; g_attente = b->attente; cadence::g_change = (cadence::ModeFn)(jeu + 0x1453F90);
     char n6[32] = ""; ml->Setting(MOD, "cadence", n6, sizeof n6); if (n6[0]) cadence::g_limite = (int)(tete::Borne(atof(n6) - 60, 30) + 60);
-    NOTE("version 0.8.0 prete : touche [%s]", touche);
+    NOTE("version 0.8.1 prete : touche [%s]", touche);
     if (b->tour <= 1) journal::Machine();
-    { std::string s; for (const char* q : { "casque","immersif","pilote_haut","pilote_avant","moto_cinema","moto_douceur","moto_penche","image_retard","relief","menu_distance","nettete","cadence","touch","touch_leviers","touch_course","touch_lb" }) { char v[48] = ""; ml->Setting(MOD, q, v, sizeof v); s += std::string(s.empty() ? "" : ", ") + q + " " + v; } journal::Ecrit("reglages : %s", s.c_str()); }
+    { std::string s; for (const char* q : { "casque","immersif","pilote_haut","pilote_avant","moto_cinema","moto_douceur","moto_penche","image_retard","relief","menu_distance","nettete","cadence","touch","touch_laser","touch_leviers","touch_course","touch_lb" }) { char v[48] = ""; ml->Setting(MOD, q, v, sizeof v); s += std::string(s.empty() ? "" : ", ") + q + " " + v; } journal::Ecrit("reglages : %s", s.c_str()); }
     if (!b->relief) journal::Ecrit("ATTENTION : dessin du jeu introuvable, pas de relief");
     return true;
 }

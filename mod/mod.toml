@@ -1,5 +1,5 @@
 name = "Dirt Town VR"
-version = "0.8.0"
+version = "0.8.1"
 loader = "4.0"
 needs = ["vr_quest.dll"]
 events = ["tick"]
@@ -164,3 +164,8 @@ help = "Hand travel for full lever, in centimetres (4 to 24). Higher = gentler. 
 name = "touch_lb"
 default = "auto"
 help = "Right lever: auto = from your game controls, 1 = LB + right stick, 0 = right stick alone. | FR : Levier droit : auto = d'apres tes commandes du jeu, 1 = LB + stick droit, 0 = stick droit seul."
+
+[[setting]]
+name = "touch_laser"
+default = "1"
+help = "Laser pointer in menus: aim with your hand, trigger = click, stick up/down = scroll. 0 = off. | FR : Laser dans les menus : viser avec la main, gachette = cliquer, stick haut/bas = defiler. 0 = eteint."

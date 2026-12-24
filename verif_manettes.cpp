@@ -1,5 +1,6 @@
 // Verifie manettes.h sans le jeu ni le casque : boutons, leviers tenus, fausse manette.
 #include "manettes.h"
+#include "laser.h"
 #include <stdio.h>
 using namespace manettes;
 static int faux = 0; static void Dit(const char* n, bool ok) { printf("%s : %s\n", ok ? "OK " : "NON", n); if (!ok) faux++; }
@@ -39,4 +40,15 @@ int main() {
     Sleep(350); gD.maj(0); Dit("casque fige : tout revient au neutre", gA[1] == 0 && gA[4] == -32768 && !gB[B]); for (int i = 0; i < 12; i++) { Sleep(50); gD.maj(0); } Dit("un coup de Guide au depart, puis relache", gGuide && !gB[GUIDE]);
     gD.vibre(0, 100, 5000); Dit("vibration recue", g_vib == 5000); Jeu(false); Dit("casque parti : detachee une fois", detaches == 1 && !g_id && !g_vib); Jeu(true); Dit("casque revenu : attachee de nouveau", g_id == 7);
     J.liste = (uint8_t**)8; gD.maj(0); Dit("faute memoire : arretee, le jeu continue", g_mort); Jeu(true); Dit("et detachee", !g_id && detaches == 2);
+    // le laser
+    { const image::Coins c = image::Plan(tete::Cap(0), { 0, 1.6, 0 }, 2, 1.7, 1); double u = 0, v = 0; tete::V o; const tete::V m = { .2, 1.2, -.3 }; const auto vers = [&](double x, double y) { return laser::Vise(c, m, { x - m.x, y - m.y, -2 - m.z }, u, v, o); };
+      Dit("laser : centre du panneau", vers(0, 1.6) && Pres(u, .5) && Pres(v, .5)); Dit("laser : coin haut gauche", vers(-1.699, 2.599) && u < .001 && v < .001); Dit("laser : a cote", !vers(1.8, 1.6)); Dit("laser : dans le dos", !laser::Vise(c, m, { 0, 0, 1 }, u, v, o));
+      const image::Coins t = image::Plan(tete::Cap(1), { 5, 1, 5 }, 2, 1.7, 1); const tete::V k = { t.p[0].x + .25 * (t.p[1].x - t.p[0].x), t.p[0].y + .75 * (t.p[2].y - t.p[0].y), t.p[0].z + .25 * (t.p[1].z - t.p[0].z) }; Dit("laser : panneau tourne", laser::Vise(t, { 5, 1, 5 }, { k.x - 5, k.y - 1, k.z - 5 }, u, v, o) && Pres(u, .25) && Pres(v, .75));
+      laser::Etat e; laser::Rayon r[2] = { { true, .1, .1, 0 }, { true, .5, .5, 0 } }; laser::Ordre q = laser::Pointe(e, true, r); Dit("main droite d'abord", q.main == 1 && q.bouge && Pres(q.u, .5) && !q.baisse);
+      r[1].u = .502; q = laser::Pointe(e, true, r); Dit("petit tremblement : adouci", q.u > .5 && q.u < .501); r[1].u = .8; q = laser::Pointe(e, true, r); Dit("grand geste : tout de suite", Pres(q.u, .8));
+      r[1].gachette = 1; q = laser::Pointe(e, true, r); Dit("gachette : un clic", q.baisse && e.avale[1]); r[1].u = .81; q = laser::Pointe(e, true, r); Dit("la main bouge en cliquant : le point reste", !q.baisse && Pres(q.u, .8)); r[1].u = .9; laser::Pointe(e, true, r); q = laser::Pointe(e, true, r); Dit("elle part vraiment : on glisse", Pres(q.u, .9));
+      r[0].gachette = 1; q = laser::Pointe(e, true, r); Dit("l'autre main n'interrompt pas", q.main == 1 && !q.baisse); r[0].gachette = 0; r[1].gachette = 0; q = laser::Pointe(e, true, r); Dit("relacher", q.leve && !e.appuie);
+      r[0].gachette = 1; q = laser::Pointe(e, true, r); Dit("gachette gauche : la main gauche prend le laser", q.main == 0 && q.baisse && Pres(q.u, .1)); q = laser::Pointe(e, false, r); Dit("menu ferme en appuyant : relache", q.leve && q.main < 0); q = laser::Pointe(e, false, r); Dit("cette gachette ne va pas au jeu avant d'etre lachee", e.avale[0] && !q.leve); r[0].gachette = 0; laser::Pointe(e, false, r); Dit("lachee : elle revient au jeu", !e.avale[0]);
+      r[0].touche = false; q = laser::Pointe(e, true, r); Dit("main gauche a cote : la droite reprend", q.main == 1 && !q.baisse); r[1].touche = false; q = laser::Pointe(e, true, r); Dit("aucune main ne vise : souris tranquille", q.main < 0 && !q.bouge);
+      laser::g_menu = 1; laser::g_menuMs = (LONGLONG)GetTickCount64(); const bool ici = laser::Menu(); laser::g_menuMs -= 1000; Dit("jeu fige : pas de laser", ici && !laser::Menu()); }
     printf("%s\n", faux ? "ECHEC" : "TOUT EST BON"); return faux != 0; }

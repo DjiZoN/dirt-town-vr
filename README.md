@@ -24,7 +24,7 @@ Play [Dirt Town](https://www.nexusmods.com/games/dirttown) in a VR headset, with
 ## Limits
 
 - Single player only
-- Oculus Touch controllers: experimental, only on the `manettes-oculus` branch (0.8.0)
+- Oculus Touch controllers: experimental, only on the `manettes-oculus` branch (0.8.1)
 - Only for game build `8bc760ee0dcf` (Dirt Town 0.2.0). On any other build the mod stays off
 - About 40 frames per second on the dirt bike, 35 on foot and 30 in the machines on the laptop above
 
@@ -53,7 +53,7 @@ Every key can be changed in `mod_configs\vr_quest.ini`.
 
 ## Oculus Touch controllers (experimental)
 
-Not tested in the game yet. The game sees the Touch controllers as one Xbox controller, so your gamepad bindings apply.
+Work in progress. The game sees the Touch controllers as one Xbox controller, so your gamepad bindings apply.
 
 | Touch | Xbox |
 |---|---|
@@ -62,9 +62,11 @@ Not tested in the game yet. The game sees the Touch controllers as one Xbox cont
 | Left stick click held + right stick | D-pad |
 | Menu button | `Start`. Hold half a second for `Back` |
 
+**Menus:** a laser comes out of your hand. Trigger = click, that hand's stick up / down = scroll. Pull the other trigger to switch hands.
+
 **Grabbing the levers:** squeeze the grip button and move your hand. Where you squeeze is neutral, about 8 cm is full lever, letting go returns to neutral. Bulldozer and excavator: both hands. Loader: right hand only.
 
-Settings: `touch`, `touch_leviers`, `touch_course` (hand travel in cm) and `touch_lb` (right lever sends `LB` + right stick, or the right stick alone).
+Settings: `touch`, `touch_laser`, `touch_leviers`, `touch_course` (hand travel in cm) and `touch_lb` (right lever sends `LB` + right stick, or the right stick alone).
 
 ## Report a problem
 
@@ -80,6 +82,7 @@ You need Windows and Visual Studio 2019 Build Tools (C++). Run `batir_mod.bat`: 
 | `vr_quest.cpp` | Core: camera, keys, settings |
 | `casque.h` | Headset, through OpenXR |
 | `manettes.h` | Touch controllers: virtual Xbox controller, grabbed levers |
+| `laser.h` | Laser pointer for the menus |
 | `relief.h`, `image.h` | One image per eye, menus |
 | `tete.h`, `cadence.h`, `journal.h` | Head math, frame pacing, log file |
 | `verif_*` | Checks |
@@ -106,4 +109,4 @@ Ce mod permet de jouer à Dirt Town dans un casque VR, avec un vrai relief : dan
 
 **Un problème ?** Ouvre une « issue » et joins le fichier `mods\vr_quest\journal_vr.log`.
 
-**Manettes Oculus Touch (essai, branche `manettes-oculus`) :** le jeu les voit comme une manette Xbox. Dans le bulldozer et la pelle, serre la poignée pour tenir un levier et pousse-le avec la main ; dans la chargeuse, avec la main droite seulement.
+**Manettes Oculus Touch (essai, branche `manettes-oculus`) :** le jeu les voit comme une manette Xbox. Dans les menus, vise avec le laser et clique avec la gâchette. Dans le bulldozer et la pelle, serre la poignée pour tenir un levier et pousse-le avec la main ; dans la chargeuse, avec la main droite seulement.
